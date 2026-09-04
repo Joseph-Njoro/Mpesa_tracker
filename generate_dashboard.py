@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 import db
+import goals
 from aggregates import build_aggregates
 from export_ledger import copy_to_shared
 from svg_charts import bar_chart_h, bar_chart_v, donut_chart, line_chart
@@ -22,7 +23,7 @@ DASHBOARD_PATH = OUT_DIR / "dashboard.html"
 
 COLUMNS = [
     "msg_id", "txn_code", "received_at", "type", "direction",
-    "amount", "counterparty", "balance_after", "transaction_cost",
+    "amount", "counterparty", "balance_after", "transaction_cost", "extra",
 ]
 
 
@@ -71,6 +72,11 @@ button { background:#2a2e3a; color:#e6e8ef; border:none; border-radius:6px; padd
          cursor:pointer; font-size:0.85rem; }
 button:disabled { opacity:0.4; cursor:default; }
 .table-wrap { max-height:520px; overflow:auto; }
+.goal-name { font-size:1.1rem; font-weight:600; margin-bottom:8px; }
+.goal-bar-wrap { background:#12141a; border-radius:8px; height:16px; overflow:hidden; }
+.goal-bar { background:#5cc9a7; height:100%; transition:width 0.3s; }
+.goal-stats { display:flex; justify-content:space-between; margin-top:6px; font-size:0.9rem; }
+code { background:#12141a; padding:2px 6px; border-radius:4px; }
 """
 
 # vanilla js, no dependencies. rows come in already sorted newest first.
@@ -132,7 +138,7 @@ render();
 """
 
 
-def build_html(rows, agg):
+def build_html(rows, agg, goal_progress):
     types = sorted(set(r["type"] for r in rows))
     type_options = "".join(f'<option value="{t}">{t}</option>' for t in types)
 
@@ -164,6 +170,47 @@ def build_html(rows, agg):
         for y, yin, yout in agg["years"]
     )
 
+    savings_months = [m for m, rate in agg["savings_rate_by_month"] if rate is not None]
+    savings_rates = [rate for _, rate in agg["savings_rate_by_month"] if rate is not None]
+    savings_chart = line_chart(savings_months, savings_rates, value_fmt="{:.0f}%") if savings_months \
+        else "<p class='muted'>not enough data yet</p>"
+
+    recurring_rows = "".join(
+        f"<tr><td>{r['counterparty']}</td><td class='amount'>Ksh {r['typical_amount']:,.0f}</td>"
+        f"<td>{r['months_seen']}</td><td class='amount'>Ksh {r['total']:,.0f}</td>"
+        f"<td>{r['last_seen'] or ''}</td></tr>"
+        for r in agg["recurring"]
+    )
+    recurring_section = (
+        f"<table><thead><tr><th>Counterparty</th><th>Typical amount</th>"
+        f"<th>Months seen</th><th>Total, all time</th><th>Last seen</th></tr></thead>"
+        f"<tbody>{recurring_rows}</tbody></table>"
+        if agg["recurring"] else
+        "<p class='muted'>nothing recurring detected yet, needs at least 3 months of "
+        "consistent payments to a counterparty</p>"
+    )
+
+    if goal_progress:
+        bar_pct = goal_progress["pct"]
+        goal_section = f"""
+        <div class="goal-name">{goal_progress['name']}</div>
+        <div class="goal-bar-wrap"><div class="goal-bar" style="width:{bar_pct:.1f}%"></div></div>
+        <div class="goal-stats">
+          <span>Ksh {goal_progress['contributed']:,.0f} of Ksh {goal_progress['target']:,.0f}
+          ({bar_pct:.1f}%)</span>
+          <span>target: {goal_progress['target_date']}</span>
+        </div>
+        <div class="muted" style="margin-top:6px">
+          Ksh {goal_progress['monthly_rate']:,.0f}/month average
+          {f", on pace for {goal_progress['projected_date']}" if goal_progress['projected_date'] else ""}
+        </div>
+        """
+    else:
+        goal_section = (
+            "<p class='muted'>no goal set. run <code>python3 set_goal.py</code> "
+            "to create one.</p>"
+        )
+
     html = f"""<!doctype html>
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -174,6 +221,41 @@ def build_html(rows, agg):
 <div class="subtitle">generated {datetime.now().strftime('%Y-%m-%d %H:%M')}, {len(rows):,} transactions</div>
 
 {cards}
+
+<div class="section">
+  <h2>Savings goal</h2>
+  {goal_section}
+</div>
+
+<div class="section">
+  <h2>Savings rate by month</h2>
+  {savings_chart}
+</div>
+
+<div class="section">
+  <h2>Fuliza dependency</h2>
+  <div class="cards">
+    <div class="card out"><div class="label">Fuliza fees paid, all time</div>
+      <div class="value">Ksh {agg['fuliza_fees_total']:,.0f}</div></div>
+    <div class="card"><div class="label">Months you needed Fuliza</div>
+      <div class="value">{agg['fuliza_months_pct']:.0f}%</div></div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>Fixed vs discretionary spend</h2>
+  <div class="cards">
+    <div class="card"><div class="label">Fixed, recurring</div>
+      <div class="value">Ksh {agg['fixed_total']:,.0f}</div></div>
+    <div class="card out"><div class="label">Discretionary</div>
+      <div class="value">Ksh {agg['discretionary_out']:,.0f}</div></div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>Recurring payments</h2>
+  {recurring_section}
+</div>
 
 <div class="section">
   <h2>Spend by type</h2>
@@ -248,7 +330,9 @@ def main():
         return
 
     agg = build_aggregates(rows)
-    html = build_html(rows, agg)
+    goal = goals.load_goal()
+    goal_progress = goals.compute_progress(rows, goal) if goal else None
+    html = build_html(rows, agg, goal_progress)
     DASHBOARD_PATH.write_text(html, encoding="utf-8")
     print(f"wrote dashboard: {DASHBOARD_PATH} ({len(html)//1024} KB)")
 

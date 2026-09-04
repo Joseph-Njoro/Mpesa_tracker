@@ -65,6 +65,10 @@ def write_xlsx(rows_asc, rows_desc, agg):
     ws.append(["Total out", agg["total_out"]])
     ws.append(["Net", agg["net"]])
     ws.append(["Total fees paid", agg["total_fees"]])
+    ws.append(["Fuliza fees paid, all time", agg["fuliza_fees_total"]])
+    ws.append(["Months needing Fuliza", f"{agg['fuliza_months_pct']:.0f}%"])
+    ws.append(["Fixed/recurring spend", agg["fixed_total"]])
+    ws.append(["Discretionary spend", agg["discretionary_out"]])
     ws.append([])
 
     def write_table(title, pairs, header=("Label", "Amount (Ksh)")):
