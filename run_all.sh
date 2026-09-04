@@ -12,8 +12,8 @@ python3 reparse_unparsed.py
 python3 export_ledger.py
 python3 generate_dashboard.py
 
-if [ -d .git ] && ! git diff --quiet -- patterns.py db.py aggregates.py svg_charts.py fetch_and_parse.py export_ledger.py generate_dashboard.py reparse_unparsed.py review_unparsed.py mpesa_ctl.sh run_all.sh backup.sh README.md .gitignore; then
-    git add patterns.py db.py aggregates.py svg_charts.py fetch_and_parse.py export_ledger.py generate_dashboard.py reparse_unparsed.py review_unparsed.py mpesa_ctl.sh run_all.sh backup.sh README.md .gitignore
+if [ -d .git ] && ! git diff --quiet -- patterns.py db.py aggregates.py svg_charts.py goals.py fetch_and_parse.py export_ledger.py generate_dashboard.py reparse_unparsed.py review_unparsed.py set_goal.py mpesa_ctl.sh run_all.sh backup.sh README.md .gitignore; then
+    git add patterns.py db.py aggregates.py svg_charts.py goals.py fetch_and_parse.py export_ledger.py generate_dashboard.py reparse_unparsed.py review_unparsed.py set_goal.py mpesa_ctl.sh run_all.sh backup.sh README.md .gitignore
     git commit -m "auto: code state $(date -Iseconds)" -q
     git push -q
 fi

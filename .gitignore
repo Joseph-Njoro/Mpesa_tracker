@@ -2,5 +2,7 @@
 mpesa.db
 mpesa_ledger.csv
 mpesa_ledger.xlsx
+dashboard.html
+goal.json
 __pycache__/
 *.pyc
