@@ -8,6 +8,7 @@
 set -e
 cd "$(dirname "$0")"
 python3 fetch_and_parse.py
+python3 reparse_unparsed.py
 python3 export_ledger.py
 
 if [ -d .git ] && ! git diff --quiet -- patterns.py db.py fetch_and_parse.py export_ledger.py; then
