@@ -1,0 +1,6 @@
+# mpesa_tracker/.gitignore
+mpesa.db
+mpesa_ledger.csv
+mpesa_ledger.xlsx
+__pycache__/
+*.pyc
