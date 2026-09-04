@@ -14,7 +14,7 @@ cd "$(dirname "$0")"
 mkdir -p backups
 
 stamp=$(date +%Y%m%d_%H%M%S)
-gpg --symmetric --cipher-algo AES256 -o "backups/mpesa_${stamp}.db.gpg" mpesa.db
+gpg --symmetric --cipher-algo AES256 --pinentry-mode loopback -o "backups/mpesa_${stamp}.db.gpg" mpesa.db
 
 if [ -d .git ]; then
     git add "backups/mpesa_${stamp}.db.gpg"

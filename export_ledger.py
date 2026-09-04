@@ -4,6 +4,7 @@
 # xlsx file, this script is stateless by design.
 
 import csv
+import shutil
 import sqlite3
 from collections import defaultdict
 from pathlib import Path
@@ -17,6 +18,11 @@ import db
 OUT_DIR = Path(__file__).parent
 CSV_PATH = OUT_DIR / "mpesa_ledger.csv"
 XLSX_PATH = OUT_DIR / "mpesa_ledger.xlsx"
+
+# copied here after every export, same two filenames, overwritten each
+# time, not accumulated. change this path if your device's shared
+# storage mount differs.
+SHARED_DIR = Path("/sdcard/Download/mpesa_tracker")
 
 COLUMNS = [
     "msg_id", "txn_code", "received_at", "type", "direction",
@@ -126,6 +132,20 @@ def write_xlsx(rows):
     wb.save(XLSX_PATH)
 
 
+def copy_to_shared(paths):
+    # /sdcard requires termux-setup-storage to have been run once, if it
+    # has not, this fails and we say so instead of pretending it worked.
+    try:
+        SHARED_DIR.mkdir(parents=True, exist_ok=True)
+        for p in paths:
+            shutil.copy2(p, SHARED_DIR / p.name)
+        return True
+    except Exception as e:
+        print(f"could not copy to {SHARED_DIR}: {e}")
+        print("run termux-setup-storage once if you have not, then retry")
+        return False
+
+
 def main():
     conn = db.connect()
     rows = fetch_rows(conn)
@@ -138,6 +158,9 @@ def main():
     write_csv(rows)
     write_xlsx(rows)
     print(f"wrote {len(rows)} transactions to:\n  {CSV_PATH}\n  {XLSX_PATH}")
+
+    if copy_to_shared([CSV_PATH, XLSX_PATH]):
+        print(f"also copied to {SHARED_DIR}")
 
 
 if __name__ == "__main__":

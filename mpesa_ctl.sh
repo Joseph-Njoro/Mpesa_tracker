@@ -59,11 +59,14 @@ print(r[0] if r else 'none yet')
 }
 
 open_file() {
-    if [ ! -f "$1" ]; then
+    local shared="/sdcard/Download/mpesa_tracker/$1"
+    if [ -f "$shared" ]; then
+        termux-open "$shared" 2>/dev/null || echo "termux-open failed, is Termux:API app installed and granted?"
+    elif [ -f "$1" ]; then
+        termux-open "$1" 2>/dev/null || echo "termux-open failed, is Termux:API app installed and granted?"
+    else
         echo "$1 not found, run export first (option 1)"
-        return
     fi
-    termux-open "$1" 2>/dev/null || echo "termux-open failed, is Termux:API app installed and granted?"
 }
 
 PS3=$'\nchoose an option: '
