@@ -4,22 +4,23 @@
 # file is something you can open and hand edit if this script is ever
 # unavailable, that matters more than normalizing it into sqlite.
 #
-# savings_types defaults to mshwari_transfer_out because that is the
-# only pattern that currently exists for money leaving M-PESA into
-# M-Shwari. it is NOT specific to Lock Savings, m-shwari's general
-# account uses the same wording as far as we know today. once you have
-# a real Lock Savings sms, send it over, we add a dedicated
-# "mshwari_lock_savings" pattern to patterns.py and point this at that
-# type instead, so goal progress only counts money that actually went
-# into the lock, not the general account.
+# savings_types defaults to mshwari_lock_savings, the dedicated pattern
+# built from a real Lock Savings sms on 2026-09-04. that message type
+# also reports safaricom's own running "Lock Savings Account balance",
+# which is more reliable than summing our own parsed transactions, it
+# is immune to any message we ever fail to parse. compute_progress
+# prefers that authoritative balance when available and only falls
+# back to summing amounts for savings_types that do not report it.
 
 import json
 from datetime import datetime
 from pathlib import Path
 
+from aggregates import parse_dt, parse_extra
+
 GOAL_PATH = Path(__file__).parent / "goal.json"
 
-DEFAULT_SAVINGS_TYPES = ["mshwari_transfer_out"]
+DEFAULT_SAVINGS_TYPES = ["mshwari_lock_savings"]
 
 
 def load_goal():
@@ -45,19 +46,38 @@ def compute_progress(rows, goal):
         return None
 
     created = goal["created_at"]
-    contributed = sum(
-        r["amount"] or 0
-        for r in rows
-        if r["type"] in goal["savings_types"]
-        and r["direction"] == "out"
-        and (r["received_at"] or "") >= created
-    )
+    matching_all = [
+        r for r in rows if r["type"] in goal["savings_types"] and r["direction"] == "out"
+    ]
+
+    # the authoritative balance is safaricom's own running total, it is
+    # not scoped to "since this goal existed", it is just what the
+    # account holds right now, so we search all matching rows, not
+    # just ones after the goal was created.
+    contributed = None
+    for r in reversed(matching_all):
+        extra = parse_extra(r["extra"])
+        if "lock_savings_balance" in extra:
+            contributed = extra["lock_savings_balance"]
+            break
+
+    # only the fallback (no self-reported balance available) needs the
+    # goal-creation cutoff, since summing raw amounts with no cutoff
+    # would count contributions from before you ever set this goal.
+    if contributed is None:
+        matching_since_goal = [r for r in matching_all if (r["received_at"] or "") >= created]
+        contributed = sum(r["amount"] or 0 for r in matching_since_goal)
 
     target = goal["target_amount"]
     pct = min(100.0, contributed / target * 100) if target else 0.0
 
     created_dt = datetime.strptime(created, "%Y-%m-%d")
-    months_elapsed = max(1, (datetime.now() - created_dt).days / 30.44)
+    # rate is based on how long you've actually been contributing, not
+    # how long the goal has existed in this tool, so pre-existing
+    # savings history is not misread as an implausible overnight rate.
+    first_contribution_dt = parse_dt(matching_all[0]["received_at"]) if matching_all else None
+    baseline_dt = first_contribution_dt or created_dt
+    months_elapsed = max(1, (datetime.now() - baseline_dt).days / 30.44)
     monthly_rate = contributed / months_elapsed
 
     projected_date = None

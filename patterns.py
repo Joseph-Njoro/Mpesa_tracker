@@ -130,6 +130,16 @@ def extract_mshwari_deposit_balance(m):
     }
 
 
+def extract_mshwari_lock_savings(m):
+    return {
+        "amount": _num(m.group(1)),
+        "counterparty": "Lock Savings",
+        "balance_after": _num(m.group(2)),
+        "extra": {"lock_savings_balance": _num(m.group(3))},
+        "direction": "out",
+    }
+
+
 # --- other transaction types ---
 
 def extract_airtime(m):
@@ -324,6 +334,16 @@ PATTERNS = [
             re.IGNORECASE,
         ),
         extract_mshwari_transfer_in,
+    ),
+    (
+        "mshwari_lock_savings",
+        re.compile(
+            AMT + r"\s+transfered to Lock Savings Account on\s+" + DATE_TIME
+            + r"\.\s*M-PESA balance is\s*" + AMT
+            + r"\.\s*Lock Savings Account balance is\s*" + AMT,
+            re.IGNORECASE,
+        ),
+        extract_mshwari_lock_savings,
     ),
     (
         "mshwari_transfer_out",

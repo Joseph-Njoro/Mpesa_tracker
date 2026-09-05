@@ -21,8 +21,6 @@ def main():
     goal = goals.save_goal(name, target_amount, target_date)
     print(f"\nsaved: {goal['name']}, Ksh {goal['target_amount']:,.0f} by {goal['target_date']}")
     print(f"tracking against type(s): {', '.join(goal['savings_types'])}")
-    print("note: this counts all mshwari_transfer_out, not specifically Lock Savings, "
-          "until we have a real Lock Savings sms to build a dedicated pattern from.")
 
 
 if __name__ == "__main__":
