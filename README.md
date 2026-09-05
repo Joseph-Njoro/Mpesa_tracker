@@ -12,13 +12,12 @@ own pipeline, entirely on my Android phone, using Termux.
 
 This project reads my M-Pesa SMS messages directly from my phone, parses them
 into a structured ledger, and turns a year of scattered text messages into a
-real financial picture. I use it to see exactly where my money goes, how much
-I depend on Fuliza, which payments are fixed and which are discretionary, and
+real financial picture. I use it to see exactly where my money goes, Fuliza dependency, spending rate over time, which payments are fixed and which are discretionary, and
 how close I am to my savings goal.
 
 ## Owner
 
-Built and maintained by Joseph Njoroge, known as V01dy.
+Built and maintained by Joseph Njoroge.
 
 GitHub, Jos3ph-Njoro
 Portfolio, joseph-njoroge.vercel.app
@@ -83,11 +82,11 @@ python3 export_ledger.py
 python3 generate_dashboard.py
 ```
 
-Or simply `./mpesa_ctl.sh` and choose option one, which does all of it.
+Or simply `./Help_menu.sh` and choose option one, which does all of it.
 
 ## Daily use
 
-I run `./mpesa_ctl.sh` when I want to do something by hand. It gives me a
+I run `./Help_menu.sh` when I want to do something by hand. It gives me a
 menu to run everything, open the dashboard or the spreadsheet directly,
 see a quick summary in the terminal, set or check my savings goal, review
 anything unparsed, take an encrypted backup, or check whether the automated
@@ -102,21 +101,19 @@ termux-job-scheduler --script $(pwd)/run_all.sh --period-ms 900000 --persisted t
 
 ## Structure
 
-`patterns.py` holds every message format I have taught the system to
-recognize. `db.py` defines the SQLite schema. `fetch_and_parse.py` pulls new
-messages and classifies them. `reparse_unparsed.py` retries anything that
-failed to match after I update the patterns. `aggregates.py` computes every
-derived number, totals, monthly and weekly trends, recurring payments,
-Fuliza dependency, in one place, so the spreadsheet and the dashboard can
-never quietly disagree with each other. `export_ledger.py` and
-`generate_dashboard.py` build the two output views from those same numbers.
-`goals.py` and `set_goal.py` handle my savings goal. `backup.sh` encrypts the
-database for safekeeping. `run_all.sh` ties the automated cycle together.
+`patterns.py` holds every message format I have taught the system to recognize.
+`db.py` defines the SQLite schema.
+`fetch_and_parse.py` pulls new messages and classifies them.
+`reparse_unparsed.py` retries anything that failed to match after I update the patterns.
+`aggregates.py` computes every derived number, totals, monthly and weekly trends, recurring payments, Fuliza dependency, in one place, so the spreadsheet and the dashboard can never quietly disagree with each other.
+`export_ledger.py` and `generate_dashboard.py` build the two output views from those same numbers.
+`goals.py` and `set_goal.py` handle my savings goal.
+`backup.sh` encrypts the database for safekeeping. 
+`run_all.sh` ties the automated cycle together.
 
 ## A living project
 
 This started as a way to answer one question, where did last week's money
-go. It has grown into a full personal finance system built entirely from a
-phone, with no server, no third party app, and no data leaving my control
-unless I encrypt it myself first. I intend to keep extending it as my own
-financial habits change.
+go / nlipeleka wapi pesa ... 
+It has grown into a full personal finance system built entirely from a phone, with no server, no third party app, and no data leaving my control unless I encrypt it myself first. 
+I intend to keep extending it as my own financial habits change.
