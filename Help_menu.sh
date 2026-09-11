@@ -7,25 +7,36 @@ cd "$(dirname "$0")"
 
 show_summary() {
     python3 -c "
-from export_ledger import fetch_rows, build_summary
-import db
+from export_ledger import fetch_rows
+from aggregates import build_aggregates
+import db, goals
 conn = db.connect()
 rows = fetch_rows(conn)
 conn.close()
 if not rows:
     print('no transactions yet, run a fetch first')
 else:
-    total_in, total_out, total_fees, by_type, by_cp = build_summary(rows)
+    agg = build_aggregates(rows)
     print(f'transactions: {len(rows)}')
-    print(f'total in:  Ksh {total_in:,.2f}')
-    print(f'total out: Ksh {total_out:,.2f}')
-    print(f'net:       Ksh {total_in - total_out:,.2f}')
-    print(f'fees paid: Ksh {total_fees:,.2f}')
+    print(f'total in:  Ksh {agg[\"total_in\"]:,.2f}')
+    print(f'total out: Ksh {agg[\"total_out\"]:,.2f}')
+    print(f'net:       Ksh {agg[\"net\"]:,.2f}')
+    print(f'fees paid: Ksh {agg[\"total_fees\"]:,.2f}')
+    print(f'fuliza fees, all time: Ksh {agg[\"fuliza_fees_total\"]:,.2f} ({agg[\"fuliza_months_pct\"]:.0f}% of months)')
     print()
     print('top 5 by counterparty:')
-    for name, amt in sorted(by_cp.items(), key=lambda x: -x[1])[:5]:
+    for name, amt in agg['top_counterparty'][:5]:
         print(f'  Ksh {amt:>10,.2f}  {name}')
+    goal = goals.load_goal()
+    if goal:
+        p = goals.compute_progress(rows, goal)
+        print()
+        print(f'goal: {p[\"name\"]}, Ksh {p[\"contributed\"]:,.0f} of Ksh {p[\"target\"]:,.0f} ({p[\"pct\"]:.1f}%)')
 "
+}
+
+set_goal() {
+    python3 set_goal.py
 }
 
 check_automation() {
@@ -69,12 +80,18 @@ open_file() {
     fi
 }
 
+open_dashboard() {
+    open_file dashboard.html
+}
+
 PS3=$'\nchoose an option: '
 options=(
     "Run everything now (fetch, reparse, export, push)"
+    "Open dashboard, html, fast, recommended"
     "Open ledger, xlsx"
     "Open ledger, csv"
     "Show quick summary"
+    "Set/update savings goal"
     "Review unparsed messages"
     "Run encrypted backup now"
     "Check automation status"
@@ -86,15 +103,17 @@ options=(
 select opt in "${options[@]}"; do
     case $REPLY in
         1) ./run_all.sh ;;
-        2) open_file mpesa_ledger.xlsx ;;
-        3) open_file mpesa_ledger.csv ;;
-        4) show_summary ;;
-        5) python3 review_unparsed.py ;;
-        6) ./backup.sh ;;
-        7) check_automation ;;
-        8) enable_automation ;;
-        9) last_sync ;;
-        10) break ;;
+        2) open_dashboard ;;
+        3) open_file mpesa_ledger.xlsx ;;
+        4) open_file mpesa_ledger.csv ;;
+        5) show_summary ;;
+        6) set_goal ;;
+        7) python3 review_unparsed.py ;;
+        8) ./backup.sh ;;
+        9) check_automation ;;
+        10) enable_automation ;;
+        11) last_sync ;;
+        12) break ;;
         *) echo "not a valid option" ;;
     esac
 done
